@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2:47 AM</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            background-color: #020202;
+            color: #dcdcdc;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- PANTALLA INICIAL --- */
+        #pantalla-inicio {
+            text-align: center;
+            cursor: pointer;
+            padding: 40px;
+            border: 1px dashed #444;
+            background: #0a0a0a;
+            z-index: 100;
+        }
+        #pantalla-inicio h1 { color: #8b0000; margin-bottom: 20px; font-size: 1.8rem; }
+
+        /* --- ESCENA PRINCIPAL --- */
+        #escena-juego { display: none; width: 100vw; height: 100vh; position: relative; background: #050505; }
+
+        /* --- INTERFAZ / HUD --- */
+        #hud {
+            position: absolute;
+            top: 20px; left: 20px; right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            border: 1px solid #222;
+        }
+        .stat-container { width: 30%; }
+        .stat-label { font-size: 0.8rem; margin-bottom: 5px; color: #aaa; }
+        .bar { width: 100%; height: 12px; background: #222; border: 1px solid #444; position: relative; }
+        .bar-fill { height: 100%; width: 100%; transition: width 0.2s; }
+        #fill-sueno { background: #1e90ff; }
+        #fill-vigilancia { background: #ff4500; }
+        #reloj { font-size: 1.8rem; color: #ff3333; font-weight: bold; text-shadow: 0 0 5px rgba(255,0,0,0.5); }
+
+        /* --- NAVEGACIÓN EN LA HABITACIÓN --- */
+        #vistas { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
+        .vista {
+            display: none; width: 85%; max-width: 750px; height: 65%;
+            background: #111; border: 2px solid #333; padding: 30px;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.9);
+            position: relative; flex-direction: column; justify-content: center;
+        }
+        .vista-activa { display: flex; }
+        
+        #menu-navegacion {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px; z-index: 10;
+        }
+        .btn-nav {
+            background: #1a1a1a; color: #ccc; border: 1px solid #444;
+            padding: 10px 15px; cursor: pointer; font-family: inherit; font-size: 0.85rem;
+        }
+        .btn-nav:hover { background: #333; color: #fff; }
+        .btn-nav.alerta { border-color: #ff3333; color: #ff3333; animation: parpadeo 1s infinite; }
+
+        /* --- MECÁNICA DE PÁRPADOS --- */
+        .parpado {
+            position: absolute; left: 0; width: 100vw; height: 0%;
+            background: #000; z-index: 40; transition: height 0.3s ease;
+        }
+        #parpado-sup { top: 0; border-bottom: 2px solid #111; }
+        #parpado-inf { bottom: 0; border-top: 2px solid #111; }
+        #aviso-despertar {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 45; color: #ff3333; font-weight: bold; display: none; text-align: center;
+        }
+
+        /* --- ELEMENTOS ESPECÍFICOS DE LAS VISTAS --- */
+        /* Computadora */
+        #pantalla-pc { background: #0c0f12; border: 8px solid #222; height: 100%; padding: 15px; overflow-y: auto; font-size: 0.9rem;}
+        .correo-box { background: #161a1f; border: 1px solid #333; padding: 15px; margin-top: 10px; }
+        .btn-correo { background: #a00; color: white; padding: 8px 12px; border: none; cursor: pointer; font-family: inherit; margin-top: 10px; margin-right: 10px;}
+        .btn-accion-pc { background: #222; color: #00ffcc; border: 1px solid #00ffcc; padding: 6px 12px; cursor: pointer; font-family: inherit; margin-top: 10px; }
+        .btn-accion-pc:hover { background: #00ffcc; color: #000; }
+        
+        /* Espejo */
+        #marco-espejo {
+            width: 260px; height: 340px; border: 10px double #444; margin: 0 auto;
+            background: linear-gradient(135deg, #2b323c, #1a1f26); position: relative;
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+        #reflejo-silueta { width: 120px; height: 180px; background: rgba(255,255,255,0.04); border-radius: 50% 50% 0 0; filter: blur(4px); transition: all 0.5s; }
+        #ente-espejo {
+            position: absolute; width: 100px; height: 150px; background: rgba(255,0,0,0);
+            border-radius: 50% 50% 0 0; filter: blur(6px); top: 80px; transition: background 0.1s;
+        }
+
+        /* Puerta, Ventana, Celular */
+        .ambient-box { text-align: center; padding: 20px; }
+        .btn-check { background: #222; color: #fff; border: 1px solid #555; padding: 12px 24px; cursor: pointer; font-family: inherit; margin-top: 15px;}
+        .btn-check:hover { background: #8b0000; }
+        #log-ambiente { margin-top: 15px; min-height: 20px; color: #888; font-style: italic; font-size: 0.9rem; }
+
+        /* --- EFECTOS Y FINALES --- */
+        #pantalla-final {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000; z-index: 500; justify-content: center; align-items: center;
+            flex-direction: column; text-align: center; padding: 20px;
+        }
+        #pantalla-final h1 { font-size: 2.5rem; margin-bottom: 20px; }
+        #pantalla-final p { font-size: 1.2rem; color: #aaa; max-width: 600px; line-height: 1.6; }
+        .btn-restart { background: #222; color: #fff; border: 1px solid #666; padding: 10px 20px; margin-top: 30px; cursor: pointer; font-family: inherit; }
+        
+        .glitch-efect { animation: vibrar 0.15s infinite; color: #ff3333 !important; }
+        @keyframes vibrar {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(-2px, 3px); }
+            50% { transform: translate(3px, -1px); }
+            75% { transform: translate(-1px, -2px); }
+            100% { transform: translate(2px, 1px); }
+        }
+        @keyframes parpadeo { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    
+body::before{
+content:"";position:fixed;inset:0;
+background:
+radial-gradient(circle at center, rgba(255,255,255,.03), transparent 45%),
+linear-gradient(rgba(0,0,0,.15) 50%, rgba(255,255,255,.02) 50%);
+background-size:100% 100%,100% 4px;
+pointer-events:none;mix-blend-mode:screen;opacity:.6;z-index:2;
+animation:flicker .12s infinite;
+}
+#escena-juego{
+background:
+radial-gradient(circle at center, rgba(35,35,35,.2), rgba(0,0,0,.95)),
+linear-gradient(to bottom,#0d0d0d,#020202)!important;
+filter:contrast(1.1) brightness(.95);
+}
+.vista{
+background:linear-gradient(145deg,#141414,#080808)!important;
+border:1px solid #2f2f2f!important;
+box-shadow:0 0 80px rgba(0,0,0,.9), inset 0 0 90px rgba(0,0,0,.95)!important;
+backdrop-filter: blur(2px);
+}
+#hud{
+backdrop-filter: blur(10px);
+border:1px solid rgba(255,255,255,.08)!important;
+box-shadow:0 0 30px rgba(0,0,0,.6);
+}
+.btn-nav,.btn-check,.btn-correo,.btn-accion-pc{
+transition:all .2s ease;
+border-radius:8px;
+}
+.btn-nav:hover,.btn-check:hover{
+transform:translateY(-2px);
+box-shadow:0 0 15px rgba(255,0,0,.25);
+}
+#marco-espejo{
+box-shadow:0 0 40px rgba(0,0,0,.8), inset 0 0 25px rgba(255,255,255,.03);
+}
+#ente-espejo{
+animation: creepyFloat 4s infinite ease-in-out;
+}
+.glitch-overlay{
+position:fixed; inset:0;
+background: repeating-linear-gradient(transparent, rgba(255,255,255,.02) 2px, transparent 4px);
+mix-blend-mode:overlay; pointer-events:none; z-index:4;
+}
+@keyframes flicker{
+0%{opacity:.55}50%{opacity:.62}100%{opacity:.58}
+}
+@keyframes creepyFloat{
+0%,100%{transform:translateY(0)}
+50%{transform:translateY(-6px)}
+}
+
+
+/* GRAPHICS UPGRADE */
+body{
+background:#000!important;
+background-image:
+radial-gradient(circle at center, rgba(80,80,80,.08), transparent 40%),
+linear-gradient(to bottom,#0a0a0a,#000)!important;
+}
+#escena-juego::before{
+content:"";
+position:absolute; inset:0;
+background:
+radial-gradient(circle at 50% 50%, transparent 30%, rgba(0,0,0,.8) 100%);
+pointer-events:none; z-index:1;
+}
+.vista{
+border-radius:18px!important;
+overflow:hidden;
+}
+.vista::before{
+content:"";
+position:absolute; inset:0;
+background:
+linear-gradient(rgba(255,255,255,.015), rgba(0,0,0,.12)),
+url('https://www.transparenttextures.com/patterns/asfalt-dark.png');
+opacity:.45;
+pointer-events:none;
+}
+#pantalla-pc{
+border-radius:10px;
+box-shadow: inset 0 0 35px rgba(0,255,170,.08);
+}
+#reloj{
+text-shadow:0 0 10px rgba(255,0,0,.8),0 0 25px rgba(255,0,0,.4)!important;
+animation:pulseClock 2s infinite;
+}
+@keyframes pulseClock{
+0%,100%{opacity:1}
+50%{opacity:.75}
+}
+#hud{
+border-radius:18px;
+background:rgba(5,5,5,.72)!important;
+}
+#marco-espejo{
+background:
+linear-gradient(145deg,#1d2228,#090909)!important;
+transform:perspective(1000px) rotateX(2deg);
+}
+#reflejo-silueta{
+background:rgba(255,255,255,.08)!important;
+filter:blur(8px)!important;
+}
+#ente-espejo{
+filter: blur(10px)!important;
+box-shadow:0 0 50px rgba(150,0,0,.25);
+}
+.glitch-efect{
+animation: violentGlitch .09s infinite!important;
+}
+@keyframes violentGlitch{
+0%{transform:translate(0)}
+25%{transform:translate(-4px,2px)}
+50%{transform:translate(4px,-2px)}
+75%{transform:translate(-2px,-4px)}
+100%{transform:translate(3px,2px)}
+}
+
+</style>
+</head>
+<body><div class="glitch-overlay"></div>
+
+    <!-- PANTALLA INICIAL (Desbloqueo de Audio Context) -->
+    <div id="pantalla-inicio" onclick="comenzarParanoia()">
+        <h1>DE MASIADO T ARDE</h1>
+        <p>Un simulador de insomnio interactivo.</p>
+        <br><br>
+        <p style="color: #666; font-size: 0.85rem;">[ HAZ CLIC PARA APAGAR LAS LUCES ]</p>
+    </div>
+
+    <!-- ESCENA DEL JUEGO -->
+    <div id="escena-juego">
+        
+        <!-- Mecánica de Párpados -->
+        <div id="parpado-sup" class="parpado"></div>
+        <div id="parpado-inf" class="parpado"></div>
+        <div id="aviso-despertar">
+            <p class="glitch-efect" style="font-size: 1.5rem;">¡TE ESTÁS DORMIDOR!</p>
+            <p style="font-size: 0.9rem; color: #aaa;">¡MUEVE EL RATÓN RÁPIDAMENTE PARA ABRIR LOS OJOS!</p>
+        </div>
+
+        <!-- HUD (Estado del Jugador) -->
+        <div id="hud">
+            <div class="stat-container">
+                <div class="stat-label">😴 RESISTENCIA AL SUEÑO</div>
+                <div class="bar"><div id="fill-sueno" class="bar-fill"></div></div>
+            </div>
+            <div id="reloj">02:47 AM</div>
+            <div class="stat-container">
+                <div class="stat-label">👁️ CONTROL DE VIGILANCIA</div>
+                <div class="bar"><div id="fill-vigilancia" class="bar-fill"></div></div>
+            </div>
+        </div>
+
+        <!-- CONTENEDOR DE VISTAS (HABITACIÓN) -->
+        <div id="vistas">
+            
+            <!-- VISTA 1: COMPUTADORA -->
+            <div id="vista-pc" class="vista vista-activa">
+                <div id="pantalla-pc">
+                    <div style="border-bottom: 1px solid #333; padding-bottom: 5px; color: #666;">Bandeja de Entrada (1 Nuevo)</div>
+                    
+                    <!-- El correo maldito -->
+                    <div class="correo-box">
+                        <p><strong>De:</strong> Desconocido</p>
+                        <p><strong>Asunto:</strong> <span id="correo-asunto">Demasiado tarde</span></p>
+                        <hr style="border: 0; border-top: 1px solid #222; margin: 10px 0;">
+                        <p id="correo-texto">Este mensaje aparece solo cuando alguien permanece despierto más tiempo del que debería. Es un aviso. Dicen que las historias cambian de dueño cuando se leen. Ahora te pertenece a ti...</p>
+                        
+                        <div id="correo-acciones">
+                            <button class="btn-correo" onclick="forzarAperturaCorreo()">[ LEER COMPLETO ]</button>
+                            <button id="btn-cerrar-correo" class="btn-correo" onclick="forzarAperturaCorreo()">[ CERRAR CORREO ]</button>
+                        </div>
+                    </div>
+
+                    <!-- Aplicaciones de la PC para mantenerse despierto -->
+                    <div id="apps-pc" style="margin-top: 20px; display:none;">
+                        <p style="color: #555;">Herramientas anti-sueño:</p>
+                        <button class="btn-accion-pc" onclick="actividadPc('videos')">📱 Ver Videos Virales (+Sueño)</button>
+                        <button class="btn-accion-pc" onclick="actividadPc('juego')">🎮 Minijuego Raro (+Sueño)</button>
+                        <button id="btn-transferir" class="btn-accion-pc" style="display:none; color: #ff3333; border-color: #ff3333;" onclick="finalTransferencia()">🔗 TRANSFERIR ARCHIVO MALDITO</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VISTA 2: ESPEJO -->
+            <div id="vista-espejo" class="vista">
+                <div class="ambient-box">
+                    <div id="marco-espejo">
+                        <div id="reflejo-silueta"></div>
+                        <div id="ente-espejo"></div>
+                    </div>
+                    <p style="margin-top: 10px; font-size: 0.85rem; color: #666;">Tu reflejo en el armario.</p>
+                    <button class="btn-check" onclick="inspeccionarEspejo()">Inspeccionar fijamente</button>
+                </div>
+            </div>
+
+            <!-- VISTA 3: PUERTA -->
+            <div id="vista-puerta" class="vista">
+                <div class="ambient-box">
+                    <h2 style="font-size: 3rem; margin-bottom: 10px;">🚪</h2>
+                    <p>La puerta de tu habitación está cerrada. Al otro lado todo está oscuro.</p>
+                    <button class="btn-check" onclick="inspeccionarObjeto('puerta')">Escuchar tras la puerta</button>
+                </div>
+            </div>
+
+            <!-- VISTA 4: VENTANA -->
+            <div id="vista-ventana" class="vista">
+                <div class="ambient-box">
+                    <h2 style="font-size: 3rem; margin-bottom: 10px;">🪟</h2>
+                    <p>El vidrio da hacia el patio trasero. La niebla de la madrugada apenas deja ver.</p>
+                    <button class="btn-check" onclick="inspeccionarObjeto('ventana')">Revisar los seguros de la ventana</button>
+                </div>
+            </div>
+
+            <!-- VISTA 5: CELULAR -->
+            <div id="vista-celular" class="vista">
+                <div class="ambient-box">
+                    <h2 style="font-size: 3rem; margin-bottom: 10px;">📱</h2>
+                    <p>Ninguna notificación real. Solo cadenas de mensajería vacías.</p>
+                    <button class="btn-check" onclick="inspeccionarObjeto('celular')">Iluminar el cuarto con la linterna</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Log de eventos ambientales comunes -->
+        <div style="position: absolute; bottom: 95px; width: 100%; text-align: center;">
+            <p id="log-ambiente"></p>
+        </div>
+
+        <!-- MENÚ DE NAVEGACIÓN DE HABITACIÓN -->
+        <div id="menu-navegacion">
+            <button class="btn-nav" id="nav-pc" onclick="cambiarVista('pc')">💻 Escritorio</button>
+            <button class="btn-nav" id="nav-espejo" onclick="cambiarVista('espejo')">🪞 Espejo</button>
+            <button class="btn-nav" id="nav-puerta" onclick="cambiarVista('puerta')">🚪 Puerta</button>
+            <button class="btn-nav" id="nav-ventana" onclick="cambiarVista('ventana')">🪟 Ventana</button>
+            <button class="btn-nav" id="nav-celular" onclick="cambiarVista('celular')">📱 Celular</button>
+        </div>
+
+    </div>
+
+    <!-- PANTALLA DE FINALES -->
+    <div id="pantalla-final">
+        <h1 id="titulo-final">FINAL</h1>
+        <p id="desc-final">Descripción del final...</p>
+        <button class="btn-restart" onclick="location.reload()">VOLVER A INTENTAR</button>
+    </div>
+
+    <!-- SCRIPT DEL JUEGO -->
+    <script>
+        // Variables de Estado de Juego
+        let stats = { sueno: 100, vigilancia: 100 };
+        let horaActual = { h: 2, m: 47 };
+        let fase = 1; // 1: normal, 2: glitches, 3: paranoia, 4: hardcore
+        let vistaActual = 'pc';
+        let bucleJuego;
+        let correoAbierto = false;
+        let miradasAlEspejo = 0;
+        let peligroEspejoActivo = false;
+        
+        // Variables de control para los párpados
+        let parpadoPresion = 0;
+        let mouseMovido = 0;
+
+        // Contexto de Audio Procedural (Sin archivos externos)
+        let audioCtx;
+        let ruidoFondo;
+
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            // Ruido sordo e incómodo de fondo
+            ruidoFondo = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            ruidoFondo.type = 'sine';
+            ruidoFondo.frequency.setValueAtTime(50, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            ruidoFondo.connect(gain);
+            gain.connect(audioCtx.destination);
+            ruidoFondo.start();
+        }
+
+        function playSonidoSusto(tipo) {
+            if(!audioCtx) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            
+            if(tipo === 'glitch') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(Math.random() * 200 + 60, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            } else if (tipo === 'susurro') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(80, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.8);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.8);
+            }
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1);
+        }
+
+        function comenzarParanoia() {
+            document.getElementById('pantalla-inicio').style.display = 'none';
+            document.getElementById('escena-juego').style.display = 'block';
+            initAudio();
+            
+            // Registrar detector de movimiento de mouse para combatir los párpados
+            window.addEventListener('mousemove', () => {
+                if(stats.sueno < 35) {
+                    parpadoPresion = Math.max(0, parpadoPresion - 3);
+                }
+            });
+
+            // Arrancar bucle principal del juego (corre cada 1 segundo)
+            bucleJuego = setInterval(tickJuego, 1000);
+        }
+
+        // Simulación del paso del tiempo y decaimiento de barras
+        function tickJuego() {
+            // Avanzar el reloj
+            horaActual.m += 3; 
+            if(horaActual.m >= 60) {
+                horaActual.m = 0;
+                horaActual.h += 1;
+                if(horaActual.h === 24) horaActual.h = 0;
+            }
+            
+            // Actualizar render del reloj
+            let strM = horaActual.m < 10 ? '0' + horaActual.m : horaActual.m;
+            let strH = horaActual.h < 10 ? '0' + horaActual.h : horaActual.h;
+            document.getElementById('reloj').innerText = `${strH}:${strM} AM`;
+
+            // Control de Fases según la hora
+            actualizarFasesPorHora();
+
+            // Decaimiento natural de estadísticas
+            stats.sueno -= (0.8 + (fase * 0.2));
+            stats.vigilancia -= (0.5 + (fase * 0.4));
+
+            // Si la vigilancia cae mucho, hay alertas visuales en los botones
+            gestionarPeligrosHabitacion();
+
+            // Aplicar mecánicas de Sueño Extremo (Párpados)
+            if(stats.sueno < 35) {
+                parpadoPresion += (2 + fase);
+                if(parpadoPresion > 100) parpadoPresion = 100;
+                
+                document.getElementById('parpado-sup').style.height = (parpadoPresion / 2) + '%';
+                document.getElementById('parpado-inf').style.height = (parpadoPresion / 2) + '%';
+                document.getElementById('aviso-despertar').style.display = 'block';
+            } else {
+                document.getElementById('parpado-sup').style.height = '0%';
+                document.getElementById('parpado-inf').style.height = '0%';
+                document.getElementById('aviso-despertar').style.display = 'none';
+                parpadoPresion = 0;
+            }
+
+            // Comprobar condiciones de derrota o victoria
+            if (parpadoPresion >= 95 || stats.sueno <= 0) {
+                dispararFinal('sueno');
+            }
+            if (stats.vigilancia <= 0) {
+                dispararFinal('espejo');
+            }
+
+            // Si llegamos a las 6:00 AM, True Ending
+            if(horaActual.h === 6) {
+                dispararFinal('true');
+            }
+
+            // Actualizar barras en la interfaz
+            document.getElementById('fill-sueno').style.width = Math.max(0, stats.sueno) + '%';
+            document.getElementById('fill-vigilancia').style.width = Math.max(0, stats.vigilancia) + '%';
+
+            // Eventos aleatorios de glitches según la fase
+            if(fase >= 2 && Math.random() < 0.15) desatarGlitchesVisuales();
+        }
+
+        function actualizarFasesPorHora() {
+            let hora = horaActual.h;
+            if(hora === 2 && fase !== 1) { fase = 1; }
+            else if(hora === 3 && fase !== 2) {
+                fase = 2;
+                document.getElementById('log-ambiente').innerText = "Las cosas empiezan a verse un poco raras...";
+                document.getElementById('correo-texto').innerText = "No cierres los ojos. Esto no se rompe, se transfiere. Ya es tarde.";
+            }
+            else if(hora === 4 && fase !== 3) {
+                fase = 3;
+                document.getElementById('log-ambiente').innerText = "Sientes una mirada pesada desde el rincón.";
+                document.getElementById('correo-texto').innerText = "No cierres los ojos. Ya miraste al espejo dos veces. Te está observando.";
+                document.getElementById('correo-asunto').classList.add('glitch-efect');
+            }
+            else if(hora === 5 && fase !== 4) {
+                fase = 4;
+                document.getElementById('log-ambiente').innerText = "DISTORSIÓN TOTAL. NADA ES REAL.";
+                document.getElementById('correo-texto').innerText = "ÉL ESTÁ EN TU CUARTO ÉL ESTÁ EN TU CUARTO ÉL ESTÁ EN TU CUARTO";
+                // Botón huye (Mecánica divertida: el botón de cerrar correo cambia de lugar o se oculta)
+                document.getElementById('btn-cerrar-correo').style.position = 'absolute';
+                document.getElementById('btn-cerrar-correo').addEventListener('mouseover', function() {
+                    this.style.top = Math.random() * 80 + '%';
+                    this.style.left = Math.random() * 80 + '%';
+                });
+            }
+        }
+
+        // Abrir correo inicial (Da igual cuál botón elijan, se abre e infecta la sesión)
+        function forzarAperturaCorreo() {
+            if(correoAbierto) return;
+            correoAbierto = true;
+            playSonidoSusto('glitch');
+            
+            document.getElementById('correo-texto').innerHTML = `
+                <b>[ ARCHIVO DESCOMPRIMIDO COMPLETAMENTE ]</b><br><br>
+                Si cierras este correo sin leerlo completo, escucharás un susurro en tu habitación. Si lo compartes, el susurro se quedará callado… por ahora. La última persona que lo ignoró despertó con la certeza de que alguien la observaba desde el espejo. Nadie más estaba allí.
+            `;
+            document.getElementById('correo-acciones').style.display = 'none';
+            document.getElementById('apps-pc').style.display = 'block';
+            document.getElementById('btn-transferir').style.display = 'inline-block';
+            
+            stats.vigilancia -= 15;
+        }
+
+        // Cambiar de vista en la habitación
+        function cambiarVista(destino) {
+            document.querySelectorAll('.vista').forEach(v => v.classList.remove('vista-activa'));
+            document.getElementById(`vista-${destino}`).classList.add('vista-activa');
+            vistaActual = destino;
+
+            if(destino === 'espejo') {
+                miradasAlEspejo++;
+                if(fase >= 3) {
+                    peligroEspejoActivo = true;
+                    // Mostrar frame rápido del ente en el espejo
+                    document.getElementById('ente-espejo').style.background = 'rgba(150, 0, 0, 0.4)';
+                    setTimeout(() => {
+                        document.getElementById('ente-espejo').style.background = 'rgba(0,0,0,0)';
+                    }, 180);
+                }
+            }
+        }
+
+        // Tareas para no dormirse
+        function actividadPc(tipo) {
+            playSonidoSusto('glitch');
+            if(tipo === 'videos') {
+                stats.sueno = Math.min(100, stats.sueno + 18);
+                document.getElementById('log-ambiente').innerText = "Viendo videos extraños de conspiraciones. Te mantienes alerta.";
+            } else if(tipo === 'juego') {
+                stats.sueno = Math.min(100, stats.sueno + 25);
+                stats.vigilancia -= 10; // Te distraes de la habitación
+                document.getElementById('log-ambiente').innerText = "Jugando a un minijuego de scroll infinito. Te arden los ojos.";
+            }
+        }
+
+        // Mecánicas de revisión de puntos ciegos
+        function inspeccionarObjeto(obj) {
+            playSonidoSusto('glitch');
+            stats.vigilancia = Math.min(100, stats.vigilancia + 20);
+            
+            let lineas = {
+                puerta: ["Escuchas una respiración pesada pegada a la madera...", "La perilla vibró un milímetro.", "Silencio absoluto al otro lado."],
+                ventana: ["El cristal está helado. Hay marcas de manos por el lado de AFUERA.", "La niebla parece formar una cara fijamente.", "El seguro sigue puesto. Por ahora."],
+                celular: ["La pantalla parpadea con estática.", "Recibiste un mensaje SMS de tu propio número: 'No mires atrás'.", "La batería bajó un 40% de golpe."]
+            };
+            
+            let randomText = lineas[obj][Math.floor(Math.random() * lineas[obj].length)];
+            document.getElementById('log-ambiente').innerText = randomText;
+            document.getElementById(`nav-${obj}`).classList.remove('alerta');
+        }
+
+        function inspeccionarEspejo() {
+            playSonidoSusto('susurro');
+            if(fase >= 3) {
+                stats.vigilancia = Math.min(100, stats.vigilancia + 15);
+                document.getElementById('log-ambiente').innerText = "Tu reflejo parece parpadear un milisegundo después de ti.";
+                peligroEspejoActivo = false;
+                document.getElementById('nav-espejo').classList.remove('alerta');
+            } else {
+                stats.vigilancia = Math.min(100, stats.vigilancia + 25);
+                document.getElementById('log-ambiente').innerText = "Solo eres tú, cansado y con ojeras.";
+            }
+        }
+
+        function gestionarPeligrosHabitacion() {
+            // Activar alertas rojas en botones si la vigilancia baja de 50
+            if(stats.vigilancia < 60) {
+                let triggers = ['puerta', 'ventana', 'espejo', 'celular'];
+                let elegido = triggers[Math.floor(Math.random() * triggers.length)];
+                document.getElementById(`nav-${elegido}`).classList.add('alerta');
+                if(Math.random() < 0.3) playSonidoSusto('susurro');
+            }
+        }
+
+        function desatarGlitchesVisuales() {
+            document.getElementById('escena-juego').classList.add('glitch-efect');
+            setTimeout(() => {
+                document.getElementById('escena-juego').classList.remove('glitch-efect');
+            }, 250);
+        }
+
+        // --- SISTEMA DE MANEJO DE FINALES ---
+        function dispararFinal(tipo) {
+            clearInterval(bucleJuego);
+            document.getElementById('escena-juego').style.display = 'none';
+            
+            let pFinal = document.getElementById('pantalla-final');
+            let tFinal = document.getElementById('titulo-final');
+            let dFinal = document.getElementById('desc-final');
+            
+            pFinal.style.display = 'flex';
+            
+            if(tipo === 'sueno') {
+                tFinal.innerText = "❌ BAD ENDING: CERRASTE LOS OJOS";
+                tFinal.style.color = "#444";
+                dFinal.innerText = "Tus párpados pesaban demasiado. Caíste rendido sobre el teclado. Justo antes de que todo se fuera a negro por completo, una fría respiración en tu oído susurró: 'Gracias por abrirlo'.";
+            } 
+            else if(tipo === 'espejo') {
+                tFinal.innerText = "🪞 FINAL: EL REFLEJO";
+                tFinal.style.color = "#ff3333";
+                dFinal.innerHTML = "<span class='glitch-efect'>Descuidaste tu entorno.</span><br><br>Fuiste a revisar el espejo del armario. Al parpadear, viste que tu reflejo no lo hizo. Se quedó estático, mirándote de frente con una sonrisa grotesca que se abría de oreja a oreja. Ya no eres el dueño de tu cuerpo.";
+            }
+            else if(tipo === 'true') {
+                tFinal.innerText = "☀️ TRUE ENDING: SOBREVIVISTE";
+                tFinal.style.color = "#00ffcc";
+                dFinal.innerHTML = "Las 6:00 AM. Un rayo de sol cruza la ventana y corta la opresiva oscuridad del cuarto. Los ruidos cesan. Suspiras aliviado y crees que todo ha terminado... hasta que la computadora suena: <br><br><b style='color:#ff3333;'>✉️ Tienes (1) nuevo correo no leído.</b>";
+            }
+        }
+
+        function finalTransferencia() {
+            let conf = confirm("El sistema dice: ¿Seguro que deseas transferir este archivo a tus contactos?");
+            if(conf) {
+                clearInterval(bucleJuego);
+                document.getElementById('escena-juego').style.display = 'none';
+                
+                let pFinal = document.getElementById('pantalla-final');
+                let tFinal = document.getElementById('titulo-final');
+                let dFinal = document.getElementById('desc-final');
+                
+                pFinal.style.display = 'flex';
+                tFinal.innerText = "🔗 FINAL: TRANSFERENCIA";
+                tFinal.style.color = "#1e90ff";
+                dFinal.innerText = "Has compartido el enlace con toda tu lista de contactos. El ambiente pesado en tu habitación se desvanece instantáneamente. El correo ya no te pertenece a ti... pero sabes perfectamente la pesadilla que le acabas de causar a alguien más.";
+            }
+        }
+    
+setInterval(()=>{
+ if(Math.random()<0.08 && fase>=3){
+ document.body.style.transform=`translate(${Math.random()*8-4}px,${Math.random()*8-4}px)`;
+ setTimeout(()=>document.body.style.transform='translate(0,0)',120);
+ }
+},1200);
+
+</script>
+</body>
+</html>
